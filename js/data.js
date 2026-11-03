@@ -182,16 +182,12 @@ const DB = (function () {
         password: password
       });
       if (error || !data.user) return null;
-      let prof = await api.getProfile(data.user.id);
+      const prof = await api.getProfile(data.user.id);
       if (!prof) return null;
-      /* self-heal: if there is no admin anywhere yet, promote the first user to admin */
-      if (prof.role !== 'admin') {
-        const { data: admins } = await c.from('profiles').select('id').eq('role', 'admin').limit(1);
-        if (!admins || !admins.length) {
-          await c.from('profiles').update({ role: 'admin' }).eq('id', data.user.id);
-          prof = await api.getProfile(data.user.id);
-        }
-      }
+      /* NOTE: never auto-promote here. A past fail-open self-heal promoted
+         whoever logged in to admin whenever the admin check errored, which
+         silently turned a qari into an admin. Admins are managed only via
+         Supabase dashboard SQL now (see migration-role-lock.sql). */
       const session = {
         id: data.user.id,
         name: prof.name || data.user.email,

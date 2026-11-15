@@ -2171,9 +2171,15 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
       const f = fees[sid] || {};
       return f.payments && f.payments[ym];
     };
-    let paidCount = 0;
-    const paidBy = {};
-    students.forEach(function (s) { const isPaid = !!(payStatus(s.id) && payStatus(s.id).paid); paidBy[s.id] = isPaid; if (isPaid) paidCount++; });
+    let paidCount = 0, leaveCount = 0;
+    const paidBy = {}, leaveBy = {};
+    students.forEach(function (s) {
+      const ps = payStatus(s.id);
+      const isLeave = !!(ps && ps.onLeave);
+      const isPaid = !!(ps && ps.paid) && !isLeave;
+      paidBy[s.id] = isPaid; leaveBy[s.id] = isLeave;
+      if (isPaid) paidCount++; if (isLeave) leaveCount++;
+    });
 
     app.innerHTML = '' +
       topbar(true) +
@@ -2184,7 +2190,8 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
         '<div class="stat-row">' +
           '<div class="stat"><div class="n">' + num(students.length) + '</div><div class="l">' + t('students') + '</div></div>' +
           '<div class="stat"><div class="n" id="paid-count">' + num(paidCount) + '</div><div class="l">' + t('paid') + '</div></div>' +
-          '<div class="stat"><div class="n" id="unpaid-count">' + num(students.length - paidCount) + '</div><div class="l">' + t('unpaid') + '</div></div>' +
+          '<div class="stat"><div class="n" id="unpaid-count">' + num(students.length - paidCount - leaveCount) + '</div><div class="l">' + t('unpaid') + '</div></div>' +
+          '<div class="stat"><div class="n" id="leave-count">' + num(leaveCount) + '</div><div class="l">' + t('leave') + '</div></div>' +
         '</div>' +
         '<div class="field">' +
           '<label>' + t('month') + '</label>' +
@@ -2199,16 +2206,22 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
           '<div class="empty-note">' + t('noStudents') + '</div>' :
           students.map(function (s) {
             const ps = payStatus(s.id);
-            const paid = ps && ps.paid;
+            const isLeave = !!(ps && ps.onLeave);
+            const paid = !!(ps && ps.paid) && !isLeave;
             return (
               '<div class="student-row fee-row" data-sid="' + s.id + '">' +
                 '<div>' +
                   '<div style="font-weight:600"><button class="linky" data-action="fee-history" data-sid="' + s.id + '">' + nameDisplay(s.name) + '</button></div>' +
+                  '<label style="display:inline-flex;align-items:center;gap:6px;font-size:.82rem;color:var(--ink-soft);margin-top:4px;cursor:pointer">' +
+                    '<input type="checkbox" data-change="fee-leave" data-sid="' + s.id + '"' + (isLeave ? ' checked' : '') + '> ' + t('leave') +
+                  '</label>' +
                 '</div>' +
+                (isLeave ?
+                  '<div class="fee-toggle"><span class="badge">' + t('onLeave') + ' — 0</span></div>' :
                 '<div class="fee-toggle">' +
                   '<button class="btn btn-sm ' + (paid ? 'btn-ok' : 'btn-ghost') + '" data-action="set-fee" data-v="1">' + (paid ? '✓ ' : '') + t('paid') + '</button>' +
                   '<button class="btn btn-sm ' + (!paid ? 'btn-bad' : 'btn-ghost') + '" data-action="set-fee" data-v="0">' + (!paid ? '✗ ' : '') + t('unpaid') + '</button>' +
-                '</div>' +
+                '</div>') +
               '</div>'
             );
           }).join('')) +
@@ -2230,9 +2243,18 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
           const pc = document.getElementById('paid-count');
           const uc = document.getElementById('unpaid-count');
           pc.textContent = num(paidCount);
-          uc.textContent = num(students.length - paidCount);
+          uc.textContent = num(students.length - paidCount - leaveCount);
         }
         toast(paid ? t('markPaid') : t('markUnpaid'));
+      });
+    };
+    changeActions['fee-leave'] = function (el) {
+      const sid = el.getAttribute('data-sid');
+      const on = !!el.checked;
+      DB.setLeave(sid, ym, on, session.id).then(function (res) {
+        if (res && res.ok === false) { toast(t('saveFailed')); el.checked = !on; return; }
+        toast(on ? t('onLeave') : t('saved'));
+        renderQariFees(session);
       });
     };
     viewActions['fee-history'] = function (btn) {
@@ -2304,21 +2326,24 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
           students.length === 0 ?
           '<div class="empty-note">' + t('noStudents') + '</div>' :
           '<div class="tbl-wrap"><table class="tbl">' +
-            '<thead><tr><th>' + t('student') + '</th><th>' + t('feeAmount') + '</th><th>' + monthLabel(year, selM) + '</th></tr></thead>' +
+            '<thead><tr><th>' + t('student') + '</th><th>' + t('feeAmount') + '</th><th>' + monthLabel(year, selM) + '</th><th>' + t('leave') + '</th></tr></thead>' +
             '<tbody>' +
               students.map(function (s) {
                 const f = fees[s.id] || {};
                 const amt = f.amount != null ? f.amount : '';
                 const ps = f.payments && f.payments[ym];
-                const paid = ps && ps.paid;
+                const isLeave = !!(ps && ps.onLeave);
+                const paid = !!(ps && ps.paid) && !isLeave;
                 return (
                   '<tr data-sid="' + s.id + '">' +
                     '<td><button class="linky" data-action="p-fee-history" data-sid="' + s.id + '">' + nameDisplay(s.name) + '</button></td>' +
                     '<td><input class="amt-in" type="number" step="0.5" min="0" data-sid="' + s.id + '" value="' + amt + '" placeholder="—"></td>' +
-                    '<td>' +
+                    '<td>' + (isLeave ?
+                      '<span class="badge">' + t('onLeave') + ' — 0</span>' :
                       '<button class="btn btn-sm ' + (paid ? 'btn-ok' : 'btn-ghost') + '" data-action="p-fee" data-v="1">' + (paid ? '✓ ' : '') + t('paid') + '</button>' +
-                      '<button class="btn btn-sm ' + (!paid ? 'btn-bad' : 'btn-ghost') + '" data-action="p-fee" data-v="0">' + (!paid ? '✗ ' : '') + t('unpaid') + '</button>' +
+                      '<button class="btn btn-sm ' + (!paid ? 'btn-bad' : 'btn-ghost') + '" data-action="p-fee" data-v="0">' + (!paid ? '✗ ' : '') + t('unpaid') + '</button>') +
                     '</td>' +
+                    '<td><input type="checkbox" data-change="fee-leave" data-sid="' + s.id + '"' + (isLeave ? ' checked' : '') + ' aria-label="' + t('leave') + '"></td>' +
                   '</tr>'
                 );
               }).join('') +
@@ -2334,6 +2359,15 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     changeActions['f-year'] = function (el) {
       const mm = lastFeeYm ? lastFeeYm.split('-')[1] : String(selM).padStart(2, '0');
       nav('pfees?cid=' + cid + '&ym=' + el.value + '-' + (mm.length === 2 ? mm : '0' + mm));
+    };
+    changeActions['fee-leave'] = function (el) {
+      const sid = el.getAttribute('data-sid');
+      const on = !!el.checked;
+      DB.setLeave(sid, ym, on, session.id).then(function (res) {
+        if (res && res.ok === false) { toast(t('saveFailed')); el.checked = !on; return; }
+        toast(on ? t('onLeave') : t('saved'));
+        renderPrincipalFees(session);
+      });
     };
     viewActions['p-fee'] = function (btn) {
       const tr = btn.closest('tr');
@@ -2374,10 +2408,12 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     const rows = months.map(function (mo) {
       const ym = ymOf(mo.y, mo.m);
       const ps = (f.payments || {})[ym];
-      const paid = ps && ps.paid;
+      const onLeave = !!(ps && ps.onLeave);
+      const paid = ps && ps.paid && !onLeave;
       const who = ps && ps.markedBy ? (users[ps.markedBy] ? nameDisplay(users[ps.markedBy].name) : ps.markedBy) : '—';
       const when = ps && ps.markedAt ? new Date(ps.markedAt).toLocaleDateString() : '—';
-      return { ym: ym, paid: paid, who: who, when: when, label: monthLabel(mo.y, mo.m) };
+      const amt = onLeave ? 0 : (ps && ps.amount != null ? ps.amount : null);
+      return { ym: ym, paid: paid, onLeave: onLeave, amount: amt, who: who, when: when, label: monthLabel(mo.y, mo.m) };
     });
 
     const b = document.createElement('div');
@@ -2388,15 +2424,16 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
         '<p style="color:var(--ink-soft);font-size:.85rem">' + t('feeHistorySub') + (isPrincipal && f.amount != null ? ' · ' + t('feeAmount') + ' ' + f.amount : '') + '</p>' +
         '<div class="tbl-wrap" style="max-height:60vh;overflow:auto">' +
           '<table class="tbl">' +
-            '<thead><tr><th>' + t('month') + '</th><th>' + t('feePaidMark') + ' / ' + t('feeUnpaidMark') + '</th>' +
+            '<thead><tr><th>' + t('month') + '</th><th>' + t('feePaidMark') + ' / ' + t('feeUnpaidMark') + '</th><th>' + t('feeAmount') + '</th>' +
               (isPrincipal ? '<th>' + t('markedBy') + '</th><th>' + t('markedAt') + '</th>' : '') +
             '</tr></thead>' +
             '<tbody>' +
               rows.map(function (r) {
                 return (
-                  '<tr class="' + (r.paid ? '' : (r.paid === false ? 'absent' : '')) + '">' +
+                  '<tr class="' + (r.onLeave || r.paid ? '' : (r.paid === false ? 'absent' : '')) + '">' +
                     '<td>' + esc(r.label) + '</td>' +
-                    '<td>' + (r.paid === undefined ? '—' : (r.paid ? '✓ ' + t('feePaidMark') : '✗ ' + t('feeUnpaidMark'))) + '</td>' +
+                    '<td>' + (r.onLeave ? t('onLeave') : (r.paid === undefined || r.paid === null ? '—' : (r.paid ? '✓ ' + t('feePaidMark') : '✗ ' + t('feeUnpaidMark')))) + '</td>' +
+                    '<td>' + (r.amount != null ? r.amount : '—') + '</td>' +
                     (isPrincipal ? '<td>' + esc(r.who) + '</td><td>' + esc(r.when) + '</td>' : '') +
                   '</tr>'
                 );

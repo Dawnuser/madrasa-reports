@@ -664,7 +664,7 @@ const DB = (function () {
       (fp || []).forEach(function (p) {
         const ym = ymStr(new Date(p.month));
         if (!out[p.student_id]) out[p.student_id] = { amount: null, payments: {} };
-        out[p.student_id].payments[ym] = { paid: p.paid, markedBy: p.marked_by, markedAt: p.marked_at ? Date.parse(p.marked_at) : null };
+        out[p.student_id].payments[ym] = { paid: p.paid, markedBy: p.marked_by, markedAt: p.marked_at ? Date.parse(p.marked_at) : null, amount: p.amount == null ? null : Number(p.amount), onLeave: !!p.on_leave };
       });
       return out;
     },
@@ -687,11 +687,41 @@ const DB = (function () {
     async markFee(studentId, ym, paid, markedBy) {
       const c = client();
       const month = ym + '-01';
+      /* snapshot what the student owes this month: current fee_settings
+         amount, else the 25/18 (or category) default. Later edits to
+         fee_settings only affect future marks — history keeps its own. */
+      let snap = null;
+      try {
+        const [fsRes, stRes] = await Promise.all([
+          c.from('fee_settings').select('amount').eq('student_id', studentId).maybeSingle(),
+          c.from('students').select('*').eq('id', studentId).maybeSingle()
+        ]);
+        const fsAmt = fsRes && fsRes.data && fsRes.data.amount != null ? Number(fsRes.data.amount) : null;
+        snap = (fsAmt != null && !isNaN(fsAmt)) ? fsAmt
+          : (stRes && stRes.data ? defaultFee(mapStudent(stRes.data)) : null);
+      } catch (e) { snap = null; }
       const { error } = await c.from('fee_payments').upsert(
-        { student_id: studentId, month: month, paid: paid, marked_by: markedBy, marked_at: new Date().toISOString() },
+        { student_id: studentId, month: month, paid: paid, marked_by: markedBy, marked_at: new Date().toISOString(), amount: snap, on_leave: false },
         { onConflict: 'student_id,month' }
       );
       if (error) console.error('markFee', error);
+    },
+    /* leave months: no fee owed. Check writes {paid:false, amount:0};
+       uncheck deletes the row so the month returns to unmarked. */
+    async setLeave(studentId, ym, on, markedBy) {
+      const c = client();
+      const month = ym + '-01';
+      if (on) {
+        const { error } = await c.from('fee_payments').upsert(
+          { student_id: studentId, month: month, paid: false, marked_by: markedBy, marked_at: new Date().toISOString(), amount: 0, on_leave: true },
+          { onConflict: 'student_id,month' }
+        );
+        if (error) { console.error('setLeave', error); return { ok: false }; }
+        return { ok: true };
+      }
+      const { error } = await c.from('fee_payments').delete().eq('student_id', studentId).eq('month', month);
+      if (error) { console.error('setLeave', error); return { ok: false }; }
+      return { ok: true };
     },
 
     /* weekly + monthly reports */

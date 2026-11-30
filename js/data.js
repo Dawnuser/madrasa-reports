@@ -169,6 +169,8 @@ const DB = (function () {
   function ymStr(d) {
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   }
+  /* current calendar month as 'YYYY-MM' — anything before it is a locked past month */
+  function currentYm() { return ymStr(new Date()); }
 
   const CATEGORIES = { A: '10', B: '20', C: '30', D: '40', E: '60' };
 
@@ -684,31 +686,71 @@ const DB = (function () {
       if (error) console.error('setFeeAmount', error);
       return error ? { ok: false } : { ok: true };
     },
-    async markFee(studentId, ym, paid, markedBy) {
+    async markFee(studentId, ym, paid, markedBy, unlocked) {
+      if (ym < currentYm() && !unlocked) return { ok: false, error: 'locked' };
       const c = client();
       const month = ym + '-01';
-      /* snapshot what the student owes this month: current fee_settings
-         amount, else the 25/18 (or category) default. Later edits to
-         fee_settings only affect future marks — history keeps its own. */
-      let snap = null;
+      /* done is done: a re-tap only flips paid/who/when — the stamped
+         amount stays exactly as first recorded. */
+      let existing = null;
       try {
-        const [fsRes, stRes] = await Promise.all([
-          c.from('fee_settings').select('amount').eq('student_id', studentId).maybeSingle(),
-          c.from('students').select('*').eq('id', studentId).maybeSingle()
-        ]);
-        const fsAmt = fsRes && fsRes.data && fsRes.data.amount != null ? Number(fsRes.data.amount) : null;
-        snap = (fsAmt != null && !isNaN(fsAmt)) ? fsAmt
-          : (stRes && stRes.data ? defaultFee(mapStudent(stRes.data)) : null);
-      } catch (e) { snap = null; }
+        const res = await c.from('fee_payments').select('amount,on_leave').eq('student_id', studentId).eq('month', month).maybeSingle();
+        existing = res && res.data ? res.data : null;
+      } catch (e) { existing = null; }
+      let snap = null, keepLeave = false;
+      if (existing) {
+        snap = existing.amount != null ? Number(existing.amount) : null;
+        keepLeave = !!existing.on_leave;
+      } else {
+        /* snapshot what the student owes this month: current fee_settings
+           amount, else the 25/18 (or category) default. Later edits to
+           fee_settings only affect future marks — history keeps its own. */
+        try {
+          const [fsRes, stRes] = await Promise.all([
+            c.from('fee_settings').select('amount').eq('student_id', studentId).maybeSingle(),
+            c.from('students').select('*').eq('id', studentId).maybeSingle()
+          ]);
+          const fsAmt = fsRes && fsRes.data && fsRes.data.amount != null ? Number(fsRes.data.amount) : null;
+          snap = (fsAmt != null && !isNaN(fsAmt)) ? fsAmt
+            : (stRes && stRes.data ? defaultFee(mapStudent(stRes.data)) : null);
+        } catch (e) { snap = null; }
+      }
       const { error } = await c.from('fee_payments').upsert(
-        { student_id: studentId, month: month, paid: paid, marked_by: markedBy, marked_at: new Date().toISOString(), amount: snap, on_leave: false },
+        { student_id: studentId, month: month, paid: paid, marked_by: markedBy, marked_at: new Date().toISOString(), amount: snap, on_leave: keepLeave },
         { onConflict: 'student_id,month' }
       );
-      if (error) console.error('markFee', error);
+      if (error) { console.error('markFee', error); return { ok: false }; }
+      return { ok: true };
+    },
+    /* unlocked past-month amount fix: writes ONLY that month's stamp,
+       never fee_settings — upcoming months cannot move. */
+    async setPastAmount(studentId, ym, amount, markedBy) {
+      if (ym >= currentYm()) return { ok: false, error: 'not-past' };
+      const c = client();
+      const month = ym + '-01';
+      const a = (amount === undefined || amount === null || amount === '') ? null : parseFloat(amount);
+      if (a != null && isNaN(a)) return { ok: false, error: 'bad-amount' };
+      let existing = null;
+      try {
+        const res = await c.from('fee_payments').select('paid,on_leave').eq('student_id', studentId).eq('month', month).maybeSingle();
+        existing = res && res.data ? res.data : null;
+      } catch (e) { existing = null; }
+      const { error } = await c.from('fee_payments').upsert(
+        {
+          student_id: studentId, month: month,
+          paid: existing ? !!existing.paid : false,
+          on_leave: existing ? !!existing.on_leave : false,
+          amount: a, marked_by: markedBy, marked_at: new Date().toISOString()
+        },
+        { onConflict: 'student_id,month' }
+      );
+      if (error) { console.error('setPastAmount', error); return { ok: false }; }
+      return { ok: true };
     },
     /* leave months: no fee owed. Check writes {paid:false, amount:0};
        uncheck deletes the row so the month returns to unmarked. */
-    async setLeave(studentId, ym, on, markedBy) {
+    async setLeave(studentId, ym, on, markedBy, unlocked) {
+      if (ym < currentYm() && !unlocked) return { ok: false, error: 'locked' };
       const c = client();
       const month = ym + '-01';
       if (on) {
@@ -837,6 +879,7 @@ const DB = (function () {
     /* dates */
     todayStr: todayStr,
     addDays: addDays,
+    currentYm: currentYm,
 
     /* PWA / web push (client side) */
     deferredInstallPrompt: null,

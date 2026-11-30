@@ -2166,6 +2166,12 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     const { q } = parseHash();
     const sel = safeYm(q);
     const ym = ymOf(sel.y, sel.m);
+    /* past months are locked: greyed, dead controls. Unlock (per month)
+       re-enables them for corrections; it never touches other months. */
+    const nowYm = DB.currentYm();
+    const isPast = ym < nowYm;
+    const feeUnlockKey = 'mdm_fee_unlock:' + ym;
+    const unlocked = isPast && sessionStorage.getItem(feeUnlockKey) === '1';
 
     const payStatus = function (sid) {
       const f = fees[sid] || {};
@@ -2201,6 +2207,11 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
             }).join('') +
           '</select>' +
         '</div>' +
+        (isPast ?
+          '<div class="unlock-bar no-print"><button class="btn btn-sm ' + (unlocked ? 'btn-ok' : 'btn-ghost') + '" data-action="fee-unlock">' +
+            (unlocked ? '✓ ' + t('lockAgain') : t('unlockPast')) + '</button></div>' +
+          (unlocked ? '<p style="color:var(--ink-soft);font-size:.82rem">' + t('unlockedOnly') + '</p>'
+                     : '<p style="color:var(--ink-soft);font-size:.82rem">🔒 ' + t('pastLocked') + '</p>') : '') +
         '<div class="section-title">' + nameDisplay(cls.name) + '</div>' +
         (students.length === 0 ?
           '<div class="empty-note">' + t('noStudents') + '</div>' :
@@ -2208,19 +2219,20 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
             const ps = payStatus(s.id);
             const isLeave = !!(ps && ps.onLeave);
             const paid = !!(ps && ps.paid) && !isLeave;
+            const dis = (isPast && !unlocked) ? ' disabled' : '';
             return (
-              '<div class="student-row fee-row" data-sid="' + s.id + '">' +
+              '<div class="student-row fee-row' + ((isPast && !unlocked) ? ' fee-locked' : '') + '" data-sid="' + s.id + '">' +
                 '<div>' +
                   '<div style="font-weight:600"><button class="linky" data-action="fee-history" data-sid="' + s.id + '">' + nameDisplay(s.name) + '</button></div>' +
                   '<label style="display:inline-flex;align-items:center;gap:6px;font-size:.82rem;color:var(--ink-soft);margin-top:4px;cursor:pointer">' +
-                    '<input type="checkbox" data-change="fee-leave" data-sid="' + s.id + '"' + (isLeave ? ' checked' : '') + '> ' + t('leave') +
+                    '<input type="checkbox" data-change="fee-leave" data-sid="' + s.id + '"' + (isLeave ? ' checked' : '') + dis + '> ' + t('leave') +
                   '</label>' +
                 '</div>' +
                 (isLeave ?
                   '<div class="fee-toggle"><span class="badge">' + t('onLeave') + ' — 0</span></div>' :
                 '<div class="fee-toggle">' +
-                  '<button class="btn btn-sm ' + (paid ? 'btn-ok' : 'btn-ghost') + '" data-action="set-fee" data-v="1">' + (paid ? '✓ ' : '') + t('paid') + '</button>' +
-                  '<button class="btn btn-sm ' + (!paid ? 'btn-bad' : 'btn-ghost') + '" data-action="set-fee" data-v="0">' + (!paid ? '✗ ' : '') + t('unpaid') + '</button>' +
+                  '<button class="btn btn-sm ' + (paid ? 'btn-ok' : 'btn-ghost') + '" data-action="set-fee" data-v="1"' + dis + '>' + (paid ? '✓ ' : '') + t('paid') + '</button>' +
+                  '<button class="btn btn-sm ' + (!paid ? 'btn-bad' : 'btn-ghost') + '" data-action="set-fee" data-v="0"' + dis + '>' + (!paid ? '✗ ' : '') + t('unpaid') + '</button>' +
                 '</div>') +
               '</div>'
             );
@@ -2234,8 +2246,8 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
       const row = btn.closest('.fee-row');
       const sid = row.getAttribute('data-sid');
       const paid = btn.getAttribute('data-v') === '1';
-      DB.markFee(sid, ym, paid, session.id).then(function (res) {
-        if (res && res.ok === false) { toast(t('saveFailed')); return; }
+      DB.markFee(sid, ym, paid, session.id, unlocked).then(function (res) {
+        if (res && res.ok === false) { toast(res.error === 'locked' ? t('pastLocked') : t('saveFailed')); return; }
         paintFeeBtns(row, paid, t);
         if (paidBy[sid] !== paid) { /* re-tapping the current state must not drift the counters */
           paidBy[sid] = paid;
@@ -2251,11 +2263,16 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     changeActions['fee-leave'] = function (el) {
       const sid = el.getAttribute('data-sid');
       const on = !!el.checked;
-      DB.setLeave(sid, ym, on, session.id).then(function (res) {
-        if (res && res.ok === false) { toast(t('saveFailed')); el.checked = !on; return; }
+      DB.setLeave(sid, ym, on, session.id, unlocked).then(function (res) {
+        if (res && res.ok === false) { toast(res.error === 'locked' ? t('pastLocked') : t('saveFailed')); el.checked = !on; return; }
         toast(on ? t('onLeave') : t('saved'));
         renderQariFees(session);
       });
+    };
+    viewActions['fee-unlock'] = function () {
+      if (unlocked) sessionStorage.removeItem(feeUnlockKey);
+      else sessionStorage.setItem(feeUnlockKey, '1');
+      renderQariFees(session);
     };
     viewActions['fee-history'] = function (btn) {
       const sid = btn.getAttribute('data-sid');
@@ -2288,6 +2305,13 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     if (months.length) lastFeeYm = ym;
     let cid = (q && q.cid) || (classes[0] ? classes[0].id : '');
     const students = cid ? await DB.getStudents(cid) : [];
+    /* past months are locked: greyed, dead controls. Unlock (per month)
+       re-enables them for corrections; past amount edits write only that
+       month's stamp, never fee_settings, so upcoming months cannot move. */
+    const nowYm = DB.currentYm();
+    const isPast = ym < nowYm;
+    const feeUnlockKey = 'mdm_fee_unlock:' + ym;
+    const unlocked = isPast && sessionStorage.getItem(feeUnlockKey) === '1';
 
     app.innerHTML = '' +
       topbar(true) +
@@ -2299,6 +2323,8 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
             { action: 'export-data', label: '⬇ ' + t('exportData') }
           ]) +
           importButton() +
+          (isPast ? '<span style="flex:1"></span><button class="btn btn-sm ' + (unlocked ? 'btn-ok' : 'btn-ghost') + '" data-action="fee-unlock">' +
+            (unlocked ? '✓ ' + t('lockAgain') : t('unlockPast')) + '</button>' : '') +
         '</div>' +
         '<div class="field" style="margin-top:12px"><label>' + t('classes') + '</label>' +
           '<select id="f-class" data-change="f-class">' +
@@ -2330,24 +2356,31 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
             '<tbody>' +
               students.map(function (s) {
                 const f = fees[s.id] || {};
-                const amt = f.amount != null ? f.amount : '';
                 const ps = f.payments && f.payments[ym];
+                /* past view shows ONLY this month's stamp — never the live
+                   global box. No stamp = empty box, not the current amount. */
+                const amt = !isPast ? (f.amount != null ? f.amount : '')
+                  : (ps && ps.amount != null ? ps.amount : '');
                 const isLeave = !!(ps && ps.onLeave);
                 const paid = !!(ps && ps.paid) && !isLeave;
+                const dis = (isPast && !unlocked) ? ' disabled' : '';
                 return (
-                  '<tr data-sid="' + s.id + '">' +
+                  '<tr data-sid="' + s.id + '"' + ((isPast && !unlocked) ? ' class="fee-locked"' : '') + '>' +
                     '<td><button class="linky" data-action="p-fee-history" data-sid="' + s.id + '">' + nameDisplay(s.name) + '</button></td>' +
-                    '<td><input class="amt-in" type="number" step="0.5" min="0" data-sid="' + s.id + '" value="' + amt + '" placeholder="—"></td>' +
+                    '<td><input class="amt-in" type="number" step="0.5" min="0" data-sid="' + s.id + '" value="' + amt + '" placeholder="—"' + dis + '></td>' +
                     '<td>' + (isLeave ?
                       '<span class="badge">' + t('onLeave') + ' — 0</span>' :
-                      '<button class="btn btn-sm ' + (paid ? 'btn-ok' : 'btn-ghost') + '" data-action="p-fee" data-v="1">' + (paid ? '✓ ' : '') + t('paid') + '</button>' +
-                      '<button class="btn btn-sm ' + (!paid ? 'btn-bad' : 'btn-ghost') + '" data-action="p-fee" data-v="0">' + (!paid ? '✗ ' : '') + t('unpaid') + '</button>') +
+                      '<button class="btn btn-sm ' + (paid ? 'btn-ok' : 'btn-ghost') + '" data-action="p-fee" data-v="1"' + dis + '>' + (paid ? '✓ ' : '') + t('paid') + '</button>' +
+                      '<button class="btn btn-sm ' + (!paid ? 'btn-bad' : 'btn-ghost') + '" data-action="p-fee" data-v="0"' + dis + '>' + (!paid ? '✗ ' : '') + t('unpaid') + '</button>') +
                     '</td>' +
-                    '<td><input type="checkbox" data-change="fee-leave" data-sid="' + s.id + '"' + (isLeave ? ' checked' : '') + ' aria-label="' + t('leave') + '"></td>' +
+                    '<td><input type="checkbox" data-change="fee-leave" data-sid="' + s.id + '"' + (isLeave ? ' checked' : '') + dis + ' aria-label="' + t('leave') + '"></td>' +
                   '</tr>'
                 );
               }).join('') +
             '</tbody></table></div>') +
+          (isPast ? (unlocked ? '<p style="color:var(--ink-soft);font-size:.82rem">' + t('unlockedOnly') + '</p>'
+                              : '<p style="color:var(--ink-soft);font-size:.82rem">🔒 ' + t('pastLocked') + '</p>')
+                   : '<p style="color:var(--ink-soft);font-size:.82rem">' + t('currentFeeApplies') + '</p>') +
       '</main>';
 
     changeActions['f-class'] = function (el) {
@@ -2363,18 +2396,23 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     changeActions['fee-leave'] = function (el) {
       const sid = el.getAttribute('data-sid');
       const on = !!el.checked;
-      DB.setLeave(sid, ym, on, session.id).then(function (res) {
-        if (res && res.ok === false) { toast(t('saveFailed')); el.checked = !on; return; }
+      DB.setLeave(sid, ym, on, session.id, unlocked).then(function (res) {
+        if (res && res.ok === false) { toast(res.error === 'locked' ? t('pastLocked') : t('saveFailed')); el.checked = !on; return; }
         toast(on ? t('onLeave') : t('saved'));
         renderPrincipalFees(session);
       });
+    };
+    viewActions['fee-unlock'] = function () {
+      if (unlocked) sessionStorage.removeItem(feeUnlockKey);
+      else sessionStorage.setItem(feeUnlockKey, '1');
+      renderPrincipalFees(session);
     };
     viewActions['p-fee'] = function (btn) {
       const tr = btn.closest('tr');
       const sid = tr.getAttribute('data-sid');
       const paid = btn.getAttribute('data-v') === '1';
-      DB.markFee(sid, ym, paid, session.id).then(function (res) {
-        if (res && res.ok === false) { toast(t('saveFailed')); return; }
+      DB.markFee(sid, ym, paid, session.id, unlocked).then(function (res) {
+        if (res && res.ok === false) { toast(res.error === 'locked' ? t('pastLocked') : t('saveFailed')); return; }
         paintFeeBtns(tr, paid, t);
         toast(paid ? t('markPaid') : t('markUnpaid'));
       });
@@ -2387,6 +2425,15 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
       inp.addEventListener('change', function () {
         const sid = inp.getAttribute('data-sid');
         const v = inp.value === '' ? null : parseFloat(inp.value);
+        /* past + unlocked: fix only this month's stamp — fee_settings
+           (and every upcoming month) cannot move. */
+        if (isPast) {
+          if (!unlocked) return;
+          DB.setPastAmount(sid, ym, v, session.id).then(function (res) {
+            toast(res && res.ok === false ? t('saveFailed') : t('saved'));
+          });
+          return;
+        }
         DB.setFeeAmount(sid, v).then(function () {
           toast(t('saved'));
         });
@@ -2421,7 +2468,7 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     b.innerHTML =
       '<div class="modal modal-wide">' +
         '<h3>' + nameDisplay(student.name) + ' — ' + t('feeHistory') + '</h3>' +
-        '<p style="color:var(--ink-soft);font-size:.85rem">' + t('feeHistorySub') + (isPrincipal && f.amount != null ? ' · ' + t('feeAmount') + ' ' + f.amount : '') + '</p>' +
+        '<p style="color:var(--ink-soft);font-size:.85rem">' + t('feeHistorySub') + (isPrincipal && f.amount != null ? ' · ' + t('feeAmount') + ' ' + f.amount : '') + '<br>🔒 ' + t('pastLocked') + '</p>' +
         '<div class="tbl-wrap" style="max-height:60vh;overflow:auto">' +
           '<table class="tbl">' +
             '<thead><tr><th>' + t('month') + '</th><th>' + t('feePaidMark') + ' / ' + t('feeUnpaidMark') + '</th><th>' + t('feeAmount') + '</th>' +

@@ -677,6 +677,9 @@ table.tbl { width: 100%; border-collapse: collapse; background: var(--surface); 
 
 /* ---------- Fees ---------- */
 .fee-toggle { display: flex; gap: 6px; }
+.fee-locked input, .fee-locked button { opacity: .45; }
+.fee-locked input:disabled, .fee-locked button:disabled { cursor: not-allowed; }
+.unlock-bar { display: flex; justify-content: flex-end; margin-top: 10px; }
 .fee-row .meta { font-size: .78rem; }
 .btn-ok { background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
 .btn-bad { background: color-mix(in srgb, var(--bad) 12%, transparent); color: var(--bad); border-color: color-mix(in srgb, var(--bad) 35%, transparent); }

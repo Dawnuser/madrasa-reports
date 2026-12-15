@@ -5195,10 +5195,12 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
               students.map(function (s) {
                 const f = fees[s.id] || {};
                 const ps = f.payments && f.payments[ym];
-                /* past view shows ONLY this month's stamp — never the live
-                   global box. No stamp = empty box, not the current amount. */
+                /* past keeps its stamp; if never marked (no row) fall back to the
+                   live fee_settings as greyed reference — never blank. Locked
+                   box is disabled; unlocked edits still write only the stamp. */
                 const amt = !isPast ? (f.amount != null ? f.amount : '')
-                  : (ps && ps.amount != null ? ps.amount : '');
+                  : ((ps && ps.amount != null) ? ps.amount
+                    : (f.amount != null ? f.amount : ''));
                 const isLeave = !!(ps && ps.onLeave);
                 const paid = !!(ps && ps.paid) && !isLeave;
                 const dis = (isPast && !unlocked) ? ' disabled' : '';

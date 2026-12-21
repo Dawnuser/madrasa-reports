@@ -1094,6 +1094,8 @@ trash: 'Archive',
       shiftStudents: 'students',
       changePassword: 'Change Password',
       changePasswordSub: 'Update your password',
+      visitSite: 'Madrasa website',
+      visitSiteSub: 'Visitor site — opens in a new tab',
       currentPassword: 'Current Password',
       newPassword: 'New Password',
       confirmPassword: 'Confirm New Password',
@@ -1429,6 +1431,8 @@ noStudents: 'اس کلاس میں ابھی کوئی طالب علم نہیں۔',
       shiftStudents: 'طلباء',
       changePassword: 'پاس ورڈ تبدیل کریں',
       changePasswordSub: 'اپنا پاس ورڈ تبدیل کریں',
+      visitSite: 'مدرسہ ویب سائٹ',
+      visitSiteSub: 'مہمانوں کی ویب سائٹ — نئی ٹیب میں کھلے گی',
       currentPassword: 'موجودہ پاس ورڈ',
       newPassword: 'نیا پاس ورڈ',
       confirmPassword: 'نیا پاس ورڈ دوبارہ',
@@ -1764,6 +1768,8 @@ trash: 'الأرشيف',
       shiftStudents: 'طلاب',
       changePassword: 'تغيير كلمة المرور',
       changePasswordSub: 'حدّث كلمة المرور الخاصة بك',
+      visitSite: 'موقع المدرسة',
+      visitSiteSub: 'موقع الزوّار — يُفتح في تبويب جديد',
       currentPassword: 'كلمة المرور الحالية',
       newPassword: 'كلمة المرور الجديدة',
       confirmPassword: 'تأكيد كلمة المرور الجديدة',
@@ -4305,7 +4311,7 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     });
 
     app.innerHTML = '' +
-      topbar(false) +
+      topbar(false, true) +
       '<main class="app-main">' +
         '<div class="greet">' +
           '<span class="eyebrow">' + t('welcome') + '</span>' +
@@ -4347,6 +4353,11 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
           '<a class="class-row" href="#/huffaz">' +
             '<span class="avatar">🎓</span>' +
             '<span><span class="nm">' + t('huffaz') + '</span><br><span class="sub">' + t('huffazSub') + '</span></span>' +
+            '<span style="margin-inline-start:auto;color:var(--gold)">&rsaquo;</span>' +
+          '</a>' +
+          '<a class="class-row" href="https://dawnuser.github.io/madrasa-visit/" target="_blank" rel="noopener">' +
+            '<span class="avatar">🌐</span>' +
+            '<span><span class="nm">' + t('visitSite') + '</span><br><span class="sub">' + t('visitSiteSub') + '</span></span>' +
             '<span style="margin-inline-start:auto;color:var(--gold)">&rsaquo;</span>' +
           '</a>' +
           '<a class="class-row" href="#/trash">' +
@@ -6578,7 +6589,7 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     return I18N.t('english');
   }
 
-  function topbar(showBack) {
+  function topbar(showBack, visitLink) {
     return '' +
       '<header class="topbar no-print">' +
         '<div class="brand" data-action="home" style="cursor:pointer" title="Home">' +
@@ -6587,6 +6598,7 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
           '<span class="t1">' + esc(I18N.t('appName')) + '</span>' +
         '</div>' +
         '<div class="spacer"></div>' +
+        (visitLink ? '<a class="icon-btn" href="https://dawnuser.github.io/madrasa-visit/" target="_blank" rel="noopener" style="text-decoration:none">🌐 ' + esc(I18N.t('visitSite')) + '</a>' : '') +
         '<button class="icon-btn" data-action="toggle-lang" title="Language">' +
           esc(nextLangLabel()) +
         '</button>' +

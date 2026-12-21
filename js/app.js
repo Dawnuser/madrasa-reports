@@ -1467,7 +1467,7 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     });
 
     app.innerHTML = '' +
-      topbar(false) +
+      topbar(false, true) +
       '<main class="app-main">' +
         '<div class="greet">' +
           '<span class="eyebrow">' + t('welcome') + '</span>' +
@@ -1509,6 +1509,11 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
           '<a class="class-row" href="#/huffaz">' +
             '<span class="avatar">🎓</span>' +
             '<span><span class="nm">' + t('huffaz') + '</span><br><span class="sub">' + t('huffazSub') + '</span></span>' +
+            '<span style="margin-inline-start:auto;color:var(--gold)">&rsaquo;</span>' +
+          '</a>' +
+          '<a class="class-row" href="https://dawnuser.github.io/madrasa-visit/" target="_blank" rel="noopener">' +
+            '<span class="avatar">🌐</span>' +
+            '<span><span class="nm">' + t('visitSite') + '</span><br><span class="sub">' + t('visitSiteSub') + '</span></span>' +
             '<span style="margin-inline-start:auto;color:var(--gold)">&rsaquo;</span>' +
           '</a>' +
           '<a class="class-row" href="#/trash">' +
@@ -3740,7 +3745,7 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
     return I18N.t('english');
   }
 
-  function topbar(showBack) {
+  function topbar(showBack, visitLink) {
     return '' +
       '<header class="topbar no-print">' +
         '<div class="brand" data-action="home" style="cursor:pointer" title="Home">' +
@@ -3749,6 +3754,7 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
           '<span class="t1">' + esc(I18N.t('appName')) + '</span>' +
         '</div>' +
         '<div class="spacer"></div>' +
+        (visitLink ? '<a class="icon-btn" href="https://dawnuser.github.io/madrasa-visit/" target="_blank" rel="noopener" style="text-decoration:none">🌐 ' + esc(I18N.t('visitSite')) + '</a>' : '') +
         '<button class="icon-btn" data-action="toggle-lang" title="Language">' +
           esc(nextLangLabel()) +
         '</button>' +

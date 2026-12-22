@@ -15,3 +15,9 @@ grant select (key, current_text, default_text) on public.site_content to anon;
 grant select on public.site_content_public to anon, authenticated;
 
 notify pgrst, 'reload schema';
+
+-- housekeeping: a few seeded strings arrived with Windows CRLF line endings — normalise to LF
+update public.site_content
+  set default_text = replace(replace(default_text, E'\r\n', E'\n'), E'\r', E'\n'),
+      current_text = replace(replace(current_text, E'\r\n', E'\n'), E'\r', E'\n')
+  where default_text like E'%\r%' or current_text like E'%\r%';

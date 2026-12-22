@@ -424,6 +424,8 @@
       byKey = {};
       for (var i = 0; i < rows.length; i++) {
         var x = rows[i];
+        x.default_text = String(x.default_text == null ? "" : x.default_text).replace(/\r\n?/g, "\n");
+        if (x.current_text != null) x.current_text = String(x.current_text).replace(/\r\n?/g, "\n");
         x._val = (x.current_text != null && x.current_text !== "") ? x.current_text : x.default_text;
         x._saved = x._val;
         byKey[x.key] = x;

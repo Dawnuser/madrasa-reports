@@ -1096,6 +1096,8 @@ trash: 'Archive',
       changePasswordSub: 'Update your password',
       visitSite: 'Madrasa website',
       visitSiteSub: 'Visitor site — opens in a new tab',
+      editSite: 'Edit site text',
+      editSiteSub: 'Principal only — edit the visitor-site texts (opens in a new tab)',
       currentPassword: 'Current Password',
       newPassword: 'New Password',
       confirmPassword: 'Confirm New Password',
@@ -1433,6 +1435,8 @@ noStudents: 'اس کلاس میں ابھی کوئی طالب علم نہیں۔',
       changePasswordSub: 'اپنا پاس ورڈ تبدیل کریں',
       visitSite: 'مدرسہ ویب سائٹ',
       visitSiteSub: 'مہمانوں کی ویب سائٹ — نئی ٹیب میں کھلے گی',
+      editSite: 'ویب سائٹ کے متن میں ترمیم',
+      editSiteSub: 'صرف پرنسپل کے لیے — مہمانوں کی ویب سائٹ کے متن بدلیں (نئی ٹیب میں کھلے گا)',
       currentPassword: 'موجودہ پاس ورڈ',
       newPassword: 'نیا پاس ورڈ',
       confirmPassword: 'نیا پاس ورڈ دوبارہ',
@@ -1770,6 +1774,8 @@ trash: 'الأرشيف',
       changePasswordSub: 'حدّث كلمة المرور الخاصة بك',
       visitSite: 'موقع المدرسة',
       visitSiteSub: 'موقع الزوّار — يُفتح في تبويب جديد',
+      editSite: 'تحرير نصوص الموقع',
+      editSiteSub: 'للمدير فقط — تحرير نصوص موقع الزوّار (يُفتح في تبويب جديد)',
       currentPassword: 'كلمة المرور الحالية',
       newPassword: 'كلمة المرور الجديدة',
       confirmPassword: 'تأكيد كلمة المرور الجديدة',
@@ -4360,6 +4366,11 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
             '<span><span class="nm">' + t('visitSite') + '</span><br><span class="sub">' + t('visitSiteSub') + '</span></span>' +
             '<span style="margin-inline-start:auto;color:var(--gold)">&rsaquo;</span>' +
           '</a>' +
+          '<a class="class-row" href="site-editor.html" target="_blank" rel="noopener">' +
+            '<span class="avatar">✏️</span>' +
+            '<span><span class="nm">' + t('editSite') + '</span><br><span class="sub">' + t('editSiteSub') + '</span></span>' +
+            '<span style="margin-inline-start:auto;color:var(--gold)">&rsaquo;</span>' +
+          '</a>' +
           '<a class="class-row" href="#/trash">' +
             '<span class="avatar">🗃</span>' +
             '<span><span class="nm">' + t('trash') + '</span><br><span class="sub">' + t('trashSub') + '</span></span>' +
@@ -6599,6 +6610,7 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
         '</div>' +
         '<div class="spacer"></div>' +
         (visitLink ? '<a class="icon-btn" href="https://dawnuser.github.io/madrasa-visit/" target="_blank" rel="noopener" style="text-decoration:none">🌐 ' + esc(I18N.t('visitSite')) + '</a>' : '') +
+        (visitLink ? '<a class="icon-btn" href="site-editor.html" target="_blank" rel="noopener" style="text-decoration:none">✏️ ' + esc(I18N.t('editSite')) + '</a>' : '') +
         '<button class="icon-btn" data-action="toggle-lang" title="Language">' +
           esc(nextLangLabel()) +
         '</button>' +

@@ -1516,6 +1516,11 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
             '<span><span class="nm">' + t('visitSite') + '</span><br><span class="sub">' + t('visitSiteSub') + '</span></span>' +
             '<span style="margin-inline-start:auto;color:var(--gold)">&rsaquo;</span>' +
           '</a>' +
+          '<a class="class-row" href="site-editor.html" target="_blank" rel="noopener">' +
+            '<span class="avatar">✏️</span>' +
+            '<span><span class="nm">' + t('editSite') + '</span><br><span class="sub">' + t('editSiteSub') + '</span></span>' +
+            '<span style="margin-inline-start:auto;color:var(--gold)">&rsaquo;</span>' +
+          '</a>' +
           '<a class="class-row" href="#/trash">' +
             '<span class="avatar">🗃</span>' +
             '<span><span class="nm">' + t('trash') + '</span><br><span class="sub">' + t('trashSub') + '</span></span>' +
@@ -3755,6 +3760,7 @@ const manzilIsTri = parentTrack(st, classes) === 'hifz';
         '</div>' +
         '<div class="spacer"></div>' +
         (visitLink ? '<a class="icon-btn" href="https://dawnuser.github.io/madrasa-visit/" target="_blank" rel="noopener" style="text-decoration:none">🌐 ' + esc(I18N.t('visitSite')) + '</a>' : '') +
+        (visitLink ? '<a class="icon-btn" href="site-editor.html" target="_blank" rel="noopener" style="text-decoration:none">✏️ ' + esc(I18N.t('editSite')) + '</a>' : '') +
         '<button class="icon-btn" data-action="toggle-lang" title="Language">' +
           esc(nextLangLabel()) +
         '</button>' +
